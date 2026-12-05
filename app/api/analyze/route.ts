@@ -84,8 +84,8 @@ function fallbackExtract(source: string) {
 
   excerpts.visual_direction = [
     firstMatch([
-      /\b(?:feel|look|style|design|theme|brand|warm|friendly|clean|modern|minimal|bold|playful|like)\b[^.!?\n]*[.!?]?/gi,
-      /\blike\s+(?:the\s+)?[^.!?\n]+/gi,
+      /\b(?:it should (?:feel|look)|should (?:feel|look)|feel|look|style|theme|brand|warm|friendly|clean|modern|minimal|bold|playful)\b[^.!?\n]*[.!?]?/gi,
+      /\blooks? like\s+[^.!?\n]+/gi,
     ]),
   ].filter(Boolean)
 
