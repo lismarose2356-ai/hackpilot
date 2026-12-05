@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Check, Pencil, Quote, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { FIELD_MAP, type BriefField, type FieldId } from '@/lib/brief/fields'
@@ -52,6 +52,10 @@ function FieldCard({
   const def = FIELD_MAP[field.id]
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(field.value)
+
+  useEffect(() => {
+    setDraft(field.value)
+  }, [field.value])
 
   function recordDecision() {
     const value = draft.trim()

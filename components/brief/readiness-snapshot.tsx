@@ -48,9 +48,13 @@ export function ReadinessSnapshot({ request, fields, score, riskLevel, tradeoff,
       '',
       '_This snapshot records decisions. It is not a contract, legal advice, or a guarantee of scope._',
     ]
-    await navigator.clipboard.writeText(lines.join('\n'))
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'))
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      window.prompt('Copy the snapshot text below:', lines.join('\n'))
+    }
   }
 
   return (

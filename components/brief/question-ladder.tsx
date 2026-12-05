@@ -16,9 +16,13 @@ export function QuestionLadder({ fields }: { fields: BriefField[] }) {
       '',
       ...open.map((f, i) => `${i + 1}. ${f.question}`),
     ].join('\n')
-    await navigator.clipboard.writeText(text)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      window.prompt('Copy the questions below:', text)
+    }
   }
 
   return (

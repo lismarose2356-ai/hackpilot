@@ -7,6 +7,9 @@ export const maxDuration = 60
 
 const MAX_LENGTH = 6000
 
+type FieldId = (typeof FIELD_IDS)[number]
+type Status = 'confirmed' | 'unclear' | 'missing'
+
 const extractionSchema = z.object({
   fields: z.array(
     z.object({
@@ -33,147 +36,146 @@ ${fieldGuide}
 
 Rules for every field (return all ${FIELD_IDS.length}):
 - "confirmed": the request explicitly and unambiguously states it. "evidence" MUST be an exact verbatim substring of the request.
-- "unclear": the request mentions it, but vaguely (e.g. "quickly", "modern", "soon"). Copy the vague phrase verbatim into "evidence" and explain the ambiguity without choosing a meaning for the client.
+- "unclear": the request mentions it, but vaguely (e.g. "quickly", "modern", "soon", "warm and friendly"). Copy the vague phrase verbatim into "evidence" and explain the ambiguity without choosing a meaning for the client.
 - "missing": not mentioned. Leave value and evidence empty.
+- Subjective style words (modern, clean, warm, friendly, simple) without a reference example are always "unclear", never "confirmed".
 - Do not infer what clients "usually" want. Do not assume budgets, time zones, or intent.
 - Questions must be polite, plain language, and free of jargon.`
 
-function fallbackExtract(source: string) {
-  const excerpts: Record<(typeof FIELD_IDS)[number], string[]> = {
-    outcome: [],
-    deadline: [],
-    deliverables: [],
-    visual_direction: [],
-    content_owner: [],
-    acceptance: [],
-    audience: [],
-    forms_integrations: [],
-    hosting: [],
-    accessibility: [],
-    privacy_data: [],
-  }
+const QUESTIONS: Record<string, string> = {
+  outcome: 'What exactly should this project deliver, and who is it for?',
+  deadline: 'What is the exact date you need this live, and is it fixed?',
+  deliverables: 'Which pages or features do you need, and which are optional?',
+  visual_direction: 'Can you share two or three example sites or colours you like, and anything to avoid?',
+  content_owner: 'Who will write the text and supply images, logos and other files, and by when?',
+  acceptance: 'How will we agree the work is finished, and who signs it off?',
+  audience: 'Who are the main visitors or users, and what should they be able to do?',
+  forms_integrations:
+    'Do you need forms, payments, bookings or any connection to other tools? What should happen when someone submits?',
+  hosting: 'Do you already have a domain name and hosting, or should we arrange them?',
+  accessibility: 'Are there accessibility needs, such as readable text, keyboard use or screen reader support?',
+  privacy_data: 'Will the site collect personal information, and if so what should happen to it?',
+}
 
+function fallbackExtract(source: string) {
+  const sentences = (source.match(/[^.!?\n]+[.!?]?/g) || []).map((s) => s.trim()).filter(Boolean)
+  const sentenceWith = (re: RegExp) => sentences.find((s) => re.test(s)) || ''
   const firstMatch = (patterns: RegExp[]) => {
-    for (const pattern of patterns) {
-      const match = pattern.exec(source)
-      if (match?.[0]) return match[0].trim()
+    for (const re of patterns) {
+      const m = re.exec(source)
+      if (m && m[0]) return m[0].trim()
     }
     return ''
   }
 
-  excerpts.outcome = [
-    firstMatch([
-      /\b(?:build|create|develop|make|design|redo|revamp|launch)\b[^.!?\n]*(?:website|site|app|application|portfolio|platform|store|dashboard|page)[^.!?\n]*/gi,
-      /\b(?:website|site|app|application|portfolio|platform|store|dashboard)\b[^.!?\n]*\b(?:for|so|that|with)\b[^.!?\n]*[.!?]?/gi,
-    ]),
-  ].filter(Boolean)
+  const monthName =
+    '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)'
 
-  excerpts.deadline = [
-    firstMatch([
-      /\b(?:by|before|due|deadline|launch(?:ed)?|live)\b[^.!?\n]*\b(?:\d{1,2}(?:st|nd|rd|th)?\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)[^.!?\n]*|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|(?:soon|quickly|today|tomorrow)\b)[^.!?\n]*/gi,
-      /\b(?:in|within)\s+\d+\s+(?:day|days|week|weeks|month|months)\b/gi,
-    ]),
-  ].filter(Boolean)
+  const concreteDeadline = firstMatch([
+    new RegExp(
+      '\\b(?:live by|launch(?:ed)? by|due by|due|by|before|on)\\s+\\d{1,2}(?:st|nd|rd|th)?\\s+' +
+        monthName +
+        '\\b(?:,?\\s+\\d{4})?',
+      'i',
+    ),
+    new RegExp(
+      '\\b(?:live by|launch(?:ed)? by|due by|due|by|before|on)\\s+' +
+        monthName +
+        '\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?',
+      'i',
+    ),
+    /\b(?:by|before|due(?: by)?)\s+\d{1,2}[/-]\d{1,2}[/-]\d{2,4}/i,
+    /\b(?:in|within)\s+\d+\s+(?:days?|weeks?|months?)\b/i,
+  ])
+  const vagueDeadline = firstMatch([
+    /\b(?:soon|quickly|as soon as possible|asap|immediately|urgent(?:ly)?|right away)\b/i,
+  ])
 
-  excerpts.deliverables = [
-    firstMatch([
-      /\b(?:with|including|need(?:s)?|want(?:s)?|should show|pages?|features?|a)\b[^.!?\n]*(?:home page|landing page|menu page|contact form|case studies|about page|checkout|dashboard|page|pages|feature)[^.!?\n]*[.!?]?/gi,
-      /\b(?:home page|landing page|menu page|contact form|case studies|about page|checkout|dashboard|[\w-]+ page)\b/gi,
-    ]),
-  ].filter(Boolean)
+  const outcome = sentenceWith(
+    /\b(?:build|create|develop|make|design|redo|revamp|launch)\b|\b(?:need|want|looking for)\b[^.!?\n]*\b(?:website|site|app|application|portfolio|platform|store|dashboard|page)\b/i,
+  )
+  const deliverables = sentenceWith(
+    /\b(?:home|landing|menu|about|contact|pricing|blog|product|gallery)\s+pages?\b|\bcontact form\b|\bcase studies\b|\bcheckout\b|\bdashboard\b/i,
+  )
 
-  excerpts.visual_direction = [
-    firstMatch([
-      /\b(?:it should (?:feel|look)|should (?:feel|look)|feel|look|style|theme|brand|warm|friendly|clean|modern|minimal|bold|playful)\b[^.!?\n]*[.!?]?/gi,
-      /\blooks? like\s+[^.!?\n]+/gi,
-    ]),
-  ].filter(Boolean)
+  const styleWord =
+    /\b(?:modern|clean|minimal|bold|playful|warm|friendly|premium|professional|attractive|beautiful|nice|simple|elegant|fresh)\b/i
+  const styleSentence = sentenceWith(styleWord)
+  const hasReference =
+    /\b(?:looks? like|similar to|inspired by|reference|example)\b|https?:\/\/|www\./i.test(styleSentence)
 
-  excerpts.content_owner = [
-    firstMatch([
-      /\b(?:i|my|we|our|sister|team|company|client|designer)\s+(?:will|will not|can|will provide|has|have)[^.!?\n]*(?:write|copy|text|content|photos?|images?|assets?)[^.!?\n]*[.!?]?/gi,
-      /\b(?:will write|provide|provides|have some|has some)\b[^.!?\n]*[.!?]?/gi,
-    ]),
-  ].filter(Boolean)
+  const contentOwner = sentenceWith(
+    /\b(?:write|writes|provide|provides|supply|supplies|have|has)\b[^.!?\n]*\b(?:text|copy|content|photos?|images?|logos?|assets?)\b/i,
+  )
+  const acceptance = sentenceWith(
+    /\b(?:sign[- ]?off|approve|approval|acceptance|final version|done means|definition of done)\b/i,
+  )
+  const audience = sentenceWith(
+    /\b(?:audience|customers?|visitors?|users?|clients?|buyers?|students|parents|members)\b/i,
+  )
+  const integrations = sentenceWith(
+    /\b(?:contact form|payments?|checkout|booking|calendar|api|integrations?|stripe|paypal|whatsapp|newsletter)\b/i,
+  )
+  const hosting = sentenceWith(
+    /\b(?:hosting|hosted|domain|vercel|netlify|aws|server|deployment|deployed)\b/i,
+  )
+  const accessibility = sentenceWith(
+    /\b(?:accessibility|accessible|wcag|screen reader|keyboard navigation|colou?r contrast)\b/i,
+  )
+  const privacy = sentenceWith(
+    /\b(?:privacy|personal data|data protection|gdpr|cookies?|analytics|pii)\b/i,
+  )
 
-  excerpts.acceptance = [
-    firstMatch([
-      /\b(?:sign off|sign-off|approve|approval|acceptance|final version|done means|definition of done)\b[^.!?\n]*[.!?]?/gi,
-    ]),
-  ].filter(Boolean)
-
-  excerpts.audience = [
-    firstMatch([
-      /\b(?:for|audience|customers?|users?|people|visitors?|clients?|applying for jobs|buyers?|members?)\b[^.!?\n]*[.!?]?/gi,
-    ]),
-  ].filter(Boolean)
-
-  excerpts.forms_integrations = [
-    firstMatch([
-      /\b(?:contact form|form|payment|payments|checkout|book(?:ing)?|calendar|api|integrat(?:e|ion)|third-party|stripe|paypal)\b[^.!?\n]*[.!?]?/gi,
-    ]),
-  ].filter(Boolean)
-
-  excerpts.hosting = [
-    firstMatch([
-      /\b(?:host(?:ed|ing)?|domain|vercel|netlify|aws|server|deployed?|deployment)\b[^.!?\n]*[.!?]?/gi,
-    ]),
-  ].filter(Boolean)
-
-  excerpts.accessibility = [
-    firstMatch([
-      /\b(?:accessib(?:ility|le)|wcag|screen reader|keyboard navigation|colour contrast|color contrast)\b[^.!?\n]*[.!?]?/gi,
-    ]),
-  ].filter(Boolean)
-
-  excerpts.privacy_data = [
-    firstMatch([
-      /\b(?:privacy|personal data|data protection|gdpr|collects?|cookies?|analytics|pii)\b[^.!?\n]*[.!?]?/gi,
-    ]),
-  ].filter(Boolean)
-
-  const vagueEvidence = (phrases: RegExp[]) => firstMatch(phrases)
-
-  return FIELD_IDS.map((id) => {
-    const evidence = excerpts[id][0] ?? ''
-    let status: 'confirmed' | 'unclear' | 'missing' = evidence ? 'confirmed' : 'missing'
-    let value = evidence
-    let ambiguity = ''
-    let question = ''
-
-    if (id === 'deadline') {
-      const vague = vagueEvidence([/\b(?:soon|quickly|as soon as possible|immediately)\b/gi])
-      if (!evidence && vague) {
-        status = 'unclear'
-        value = ''
-        ambiguity = 'A time-related phrase is given, but no concrete deadline or time zone is stated.'
-      }
-    }
-
-    if (id === 'visual_direction') {
-      const vague = vagueEvidence([/\b(?:modern|clean|nice|good|premium|professional|attractive)\b/gi])
-      if (vague) {
-        status = evidence ? 'unclear' : 'unclear'
-        value = ''
-        ambiguity = 'The visual preference is subjective and needs reference examples or a clear style.'
-      }
-    }
-
-    if (id === 'outcome' && evidence) {
-      status = evidence.match(/\b(?:modern|quickly|soon|maybe|could|possibly)\b/i) ? 'unclear' : 'confirmed'
-    }
-
+  const field = (id: FieldId, evidence: string, status?: Status, ambiguity = '') => {
+    const st: Status = status || (evidence ? 'confirmed' : 'missing')
     return {
       id,
-      status,
-      value,
-      evidence: status === 'unclear' && !evidence
-        ? vagueEvidence([/\b(?:modern|clean|nice|good|premium|professional|attractive|soon|quickly|as soon as possible|immediately)\b/gi])
-        : evidence,
+      status: st,
+      value: st === 'confirmed' ? evidence : '',
+      evidence: evidence || '',
       ambiguity,
-      question,
+      question: st === 'confirmed' ? '' : QUESTIONS[id] || '',
     }
-  })
+  }
+
+  return [
+    field('outcome', outcome),
+    concreteDeadline
+      ? field('deadline', concreteDeadline)
+      : vagueDeadline
+        ? field(
+            'deadline',
+            vagueDeadline,
+            'unclear',
+            'A time is mentioned vaguely, but no concrete date is stated.',
+          )
+        : field('deadline', ''),
+    field('deliverables', deliverables),
+    styleSentence
+      ? hasReference
+        ? field('visual_direction', styleSentence, 'confirmed')
+        : field(
+            'visual_direction',
+            styleSentence,
+            'unclear',
+            'The style is described only in subjective words. Ask for example sites, colours or a logo.',
+          )
+      : field('visual_direction', ''),
+    field('content_owner', contentOwner),
+    field('acceptance', acceptance),
+    field('audience', audience),
+    field('forms_integrations', integrations),
+    field('hosting', hosting),
+    field('accessibility', accessibility),
+    field('privacy_data', privacy),
+  ] as {
+    id: FieldId
+    status: Status
+    value: string
+    evidence: string
+    ambiguity: string
+    question: string
+  }[]
 }
 
 export async function POST(req: Request) {
@@ -204,7 +206,10 @@ export async function POST(req: Request) {
 
     return Response.json({ fields: validateExtraction(source, output.fields) })
   } catch (error) {
-    console.warn('[briefready] extraction model unavailable; using local fallback:', error instanceof Error ? error.message : error)
+    console.warn(
+      '[briefready] extraction model unavailable; using local fallback:',
+      error instanceof Error ? error.message : error,
+    )
     return Response.json({
       fields: validateExtraction(source, fallbackExtract(source)),
       fallback: true,

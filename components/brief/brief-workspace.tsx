@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { CORE_FIELD_IDS, FIELD_IDS, type BriefField, type FieldId } from '@/lib/brief/fields'
 import { emptyField } from '@/lib/brief/evidence'
 import { computeRisks, computeScore, trackedFields } from '@/lib/brief/readiness'
@@ -34,6 +34,7 @@ export function BriefWorkspace() {
   const [tab, setTab] = useState<Tab>('assess')
   const [activeField, setActiveField] = useState<FieldId | null>(null)
   const [tradeoff, setTradeoff] = useState<Tradeoff | null>(null)
+  const analysisSequence = useRef(0)
 
   const visible = useMemo(() => (fields ? trackedFields(fields, tracked) : []), [fields, tracked])
   const score = useMemo(() => computeScore(visible), [visible])
@@ -41,7 +42,8 @@ export function BriefWorkspace() {
 
   async function analyze() {
     const text = request.trim()
-    if (!text) return
+    if (!text || loading) return
+    const sequence = ++analysisSequence.current
     setLoading(true)
     setError(null)
     try {
@@ -52,14 +54,17 @@ export function BriefWorkspace() {
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? 'Analysis failed.')
+      if (sequence !== analysisSequence.current) return
       setFields(data.fields)
       setAnalyzedRequest(text)
       setTradeoff(null)
       setTab('assess')
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Analysis failed.')
+      if (sequence === analysisSequence.current) {
+        setError(e instanceof Error ? e.message : 'Analysis failed.')
+      }
     } finally {
-      setLoading(false)
+      if (sequence === analysisSequence.current) setLoading(false)
     }
   }
 
