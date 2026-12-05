@@ -1,0 +1,128 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: 'IBM Plex Sans', 'IBM Plex Sans Fallback', ui-sans-serif, system-ui;
+  --font-mono: 'IBM Plex Mono', 'IBM Plex Mono Fallback', ui-monospace, monospace;
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+}
+
+:root {
+  color-scheme: light;
+  --background: oklch(0.975 0.004 250);
+  --foreground: oklch(0.22 0.03 260);
+  --card: oklch(0.995 0.002 250);
+  --card-foreground: oklch(0.22 0.03 260);
+  --popover: oklch(0.995 0.002 250);
+  --popover-foreground: oklch(0.22 0.03 260);
+  --primary: oklch(0.48 0.14 255);
+  --primary-foreground: oklch(0.985 0.004 250);
+  --secondary: oklch(0.935 0.01 250);
+  --secondary-foreground: oklch(0.22 0.03 260);
+  --muted: oklch(0.945 0.008 250);
+  --muted-foreground: oklch(0.48 0.02 260);
+  --accent: oklch(0.935 0.01 250);
+  --accent-foreground: oklch(0.22 0.03 260);
+  --warning: oklch(0.78 0.15 75);
+  --warning-foreground: oklch(0.3 0.06 60);
+  --destructive: oklch(0.56 0.2 27);
+  --border: oklch(0.89 0.01 250);
+  --input: oklch(0.89 0.01 250);
+  --ring: oklch(0.48 0.14 255);
+  --radius: 0.5rem;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: oklch(0.17 0.02 260);
+  --foreground: oklch(0.95 0.005 250);
+  --card: oklch(0.21 0.022 260);
+  --card-foreground: oklch(0.95 0.005 250);
+  --popover: oklch(0.21 0.022 260);
+  --popover-foreground: oklch(0.95 0.005 250);
+  --primary: oklch(0.7 0.13 252);
+  --primary-foreground: oklch(0.17 0.02 260);
+  --secondary: oklch(0.27 0.025 260);
+  --secondary-foreground: oklch(0.95 0.005 250);
+  --muted: oklch(0.25 0.022 260);
+  --muted-foreground: oklch(0.72 0.02 255);
+  --accent: oklch(0.27 0.025 260);
+  --accent-foreground: oklch(0.95 0.005 250);
+  --warning: oklch(0.8 0.14 78);
+  --warning-foreground: oklch(0.22 0.04 60);
+  --destructive: oklch(0.68 0.18 25);
+  --border: oklch(0.32 0.025 260);
+  --input: oklch(0.32 0.025 260);
+  --ring: oklch(0.7 0.13 252);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    color-scheme: dark;
+    --background: oklch(0.17 0.02 260);
+    --foreground: oklch(0.95 0.005 250);
+    --card: oklch(0.21 0.022 260);
+    --card-foreground: oklch(0.95 0.005 250);
+    --popover: oklch(0.21 0.022 260);
+    --popover-foreground: oklch(0.95 0.005 250);
+    --primary: oklch(0.7 0.13 252);
+    --primary-foreground: oklch(0.17 0.02 260);
+    --secondary: oklch(0.27 0.025 260);
+    --secondary-foreground: oklch(0.95 0.005 250);
+    --muted: oklch(0.25 0.022 260);
+    --muted-foreground: oklch(0.72 0.02 255);
+    --accent: oklch(0.27 0.025 260);
+    --accent-foreground: oklch(0.95 0.005 250);
+    --warning: oklch(0.8 0.14 78);
+    --warning-foreground: oklch(0.22 0.04 60);
+    --destructive: oklch(0.68 0.18 25);
+    --border: oklch(0.32 0.025 260);
+    --input: oklch(0.32 0.025 260);
+    --ring: oklch(0.7 0.13 252);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .print-only-surface {
+    border: none !important;
+    box-shadow: none !important;
+  }
+}
